@@ -226,6 +226,19 @@ cfg.LoadFileFromEnv("CONFIG_FILE")          // file path taken from an env var
 }
 ```
 
+### Values that are not given
+
+An optional value that no flag, environment variable, file or default provides reads as the empty value of its type, without an error: `""`, `false`, `0`, `0s` or an empty slice. A slice is never `nil`, so it encodes to JSON as `[]`. Validations run only on values that are given, defaults included, so `OneOf` needs no default:
+
+```go
+cc.Define("MODE").String().Flag("mode").OneOf("new", "patch")
+
+mode, err := kli.Get[string](ctx, "MODE") // "" when --mode is not passed
+given := ctx.CommandConfig.Has("MODE")    // false when --mode is not passed
+```
+
+Add `Default(value)` for a different value, or `Required()` to refuse a command line without one.
+
 ### Source priority
 
 Values resolve in priority order — `Flag > Environment > File > Default` by default. A higher-priority source replaces a lower one silently: a flag overriding an environment variable is normal operation, not something to warn about.
@@ -511,7 +524,7 @@ Returned by `cfg.Define(key)` and `cc.Define(key)`:
 
 | Function | Description |
 | ------ | ----------- |
-| `Get[T](ctx, key)` | Typed lookup (returns `T`, `error`) |
+| `Get[T](ctx, key)` | Typed lookup (returns `T`, `error`); the empty value for an optional value that is not given |
 | `MustGet[T](ctx, key)` | Typed lookup or panic |
 | `Exit(code, err)` | Error that makes `ExitCode` report `code` |
 | `ExitCode(err)` | Exit code for the error `Execute` returned |

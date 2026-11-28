@@ -118,7 +118,48 @@ func getErrorDisplayName(err GetError, c *Config) string {
 	return fmt.Sprintf("%s string", err.Key)
 }
 
-// Get retrieves a configuration value with proper error handling
+// readsAs reports whether a definition of the given type can be read into a
+// variable of the type of target, following the conversions of convertValue
+func readsAs(target any, valueType ValueType) bool {
+	if target == nil {
+		return false
+	}
+	if getTypeDescription(target) == valueType.String() {
+		return true
+	}
+	_, isFloat := target.(float64)
+	return isFloat && valueType == TypeInt64
+}
+
+// neverNil replaces a nil slice with an empty one, so that a list is always a
+// list to whoever reads it, such as a JSON encoder
+func neverNil[T any](value T) T {
+	var empty any
+	switch slice := any(value).(type) {
+	case []string:
+		if slice != nil {
+			return value
+		}
+		empty = []string{}
+	case []int64:
+		if slice != nil {
+			return value
+		}
+		empty = []int64{}
+	default:
+		return value
+	}
+	replaced, ok := empty.(T)
+	if !ok {
+		return value
+	}
+	return replaced
+}
+
+// Get retrieves a configuration value with proper error handling.
+// An optional value that no source provides is returned as the empty value of its
+// type, without an error: the zero value, or an empty slice, never a nil one.
+// Use Config.Has to tell it apart from a given value.
 // This function performs early secret detection to prevent type assertion exposure
 func Get[T any](ctx *CommandContext, key string) (T, error) {
 	var zero T
@@ -167,10 +208,23 @@ func Get[T any](ctx *CommandContext, key string) (T, error) {
 		return zero, result.Error
 	}
 
+	// A definition that no source gave a value reads as the zero value
+	if value == nil && hasDef {
+		if def.required {
+			return zero, fmt.Errorf("required configuration '%s' not provided", key)
+		}
+		if readsAs(any(zero), def.valueType) {
+			return neverNil(zero), nil
+		}
+		ctx.execution.CollectError(c, key, typeDescription(*new(T)), def.valueType.String(), "type mismatch", false)
+		return zero, fmt.Errorf("configuration '%s' type mismatch: expected %s, got %s",
+			key, typeDescription(*new(T)), def.valueType)
+	}
+
 	// Try direct type assertion first
 	result, ok := value.(T)
 	if ok {
-		return result, nil
+		return neverNil(result), nil
 	}
 
 	// Try type conversion for compatible types
@@ -179,7 +233,7 @@ func Get[T any](ctx *CommandContext, key string) (T, error) {
 	if err == nil {
 		result, ok = converted.(T)
 		if ok {
-			return result, nil
+			return neverNil(result), nil
 		}
 	}
 

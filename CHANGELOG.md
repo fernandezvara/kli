@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.4
+
+### Changed
+
+- **Breaking**: `Get` returns the zero value, without an error, for an optional value that no flag, environment variable, file or default provides: `""`, `false`, `0`, `0s` or an empty slice. Before, it failed with a type mismatch, and `MustGet` panicked. Code that read that error as "not given" must use `Has`.
+- `Get` never returns a `nil` slice: a list with no entries is `[]string{}` or `[]int64{}`, also when it comes from a `nil` default, so it encodes to JSON as `[]`.
+- A missing required value read with `Get` (while help is being shown) reports `not provided` instead of a type mismatch.
+- `OneOf` and the other validations are unchanged: they run only on values that are given, defaults included, so an optional `OneOf` value needs no default.
+
 ## v0.3.3
 
 ### Changed

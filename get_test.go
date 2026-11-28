@@ -36,8 +36,6 @@ func TestMustGet(t *testing.T) {
 func TestGetWithMissingKey(t *testing.T) {
 	cfg := New()
 
-	cfg.Define("MISSING_KEY").String()
-
 	if err := cfg.Execute([]string{"test"}); err != nil {
 		t.Fatalf("Unexpected errors: %v", err)
 	}
