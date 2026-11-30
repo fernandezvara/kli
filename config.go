@@ -233,6 +233,9 @@ func (c *Config) processDefinitionsWithContext(ctx *CommandContext) []ConfigErro
 		}
 
 		if err != nil {
+			if def.secret && value != nil {
+				err = errSecretValue
+			}
 			displayValue := ""
 			if value != nil && !def.secret {
 				displayValue = fmt.Sprintf("%v", value)

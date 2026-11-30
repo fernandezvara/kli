@@ -2,6 +2,7 @@
 package kli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -30,7 +31,7 @@ func (c *Config) LoadFile(filename string) error {
 
 	switch ext {
 	case ".json":
-		err = json.Unmarshal(data, &config)
+		err = unmarshalJSON(data, &config)
 	case ".yaml", ".yml":
 		err = yaml.Unmarshal(data, &config)
 	case ".toml":
@@ -54,6 +55,17 @@ func (c *Config) LoadFile(filename string) error {
 	c.mergeFileData(config)
 
 	return nil
+}
+
+// unmarshalJSON is json.Unmarshal keeping numbers as written. As float64 they
+// would lose precision beyond 2^53.
+func unmarshalJSON(data []byte, v any) error {
+	if !json.Valid(data) {
+		return json.Unmarshal(data, v) // reports what is wrong
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode(v)
 }
 
 // LoadFiles loads configuration from multiple files (later files override earlier ones)
@@ -132,6 +144,13 @@ func (c *Config) getValueFromSource(key string, def *Definition, sourceType Sour
 	case SourceFlag:
 		if len(def.flags) > 0 {
 			if flagVal, ok := c.flagValues[key]; ok && flagVal != nil && *flagVal != "" {
+				if def.valueType.isSlice() {
+					var items []any
+					for item := range strings.SplitSeq(*flagVal, listSeparator) {
+						items = append(items, item)
+					}
+					return items, true
+				}
 				return *flagVal, true
 			}
 		}
@@ -184,15 +203,8 @@ func (c *Config) resolveValueWithPriorityContext(key string, def *Definition, ct
 				return convertedValue, sourceType, nil
 			}
 
-			// For non-default sources, convert to string and parse using TypeConverter
-			converter := NewTypeConverter()
-			rawValue, err := converter.ConvertToString(value, def.delimiter)
-			if err != nil {
-				return value, sourceType, err
-			}
-
-			// Parse the raw string value into the expected type
-			parsedValue, err := parseValue(rawValue, def.valueType, def.delimiter)
+			// For non-default sources, parse the value into the expected type
+			parsedValue, rawValue, err := parseSourceValue(value, def)
 			if err != nil {
 				return rawValue, sourceType, err
 			}
@@ -219,4 +231,26 @@ func (c *Config) resolveValueWithPriorityContext(key string, def *Definition, ct
 	}
 
 	return nil, SourceDefault, nil
+}
+
+// parseSourceValue parses what a flag, environment variable or file gave. It
+// also returns that value as it is to be shown in an error.
+func parseSourceValue(value any, def *Definition) (parsed, raw any, err error) {
+	// A repeated flag or a list from a file: its elements are already separate,
+	// so they must not be joined and split again
+	if list, ok := value.([]any); ok && def.valueType.isSlice() {
+		items := make([]string, len(list))
+		for i, item := range list {
+			items[i] = formatScalar(item)
+		}
+		parsed, err = parseSlice(items, def.valueType, def.delimiter)
+		return parsed, strings.Join(items, def.delimiter), err
+	}
+
+	text, err := NewTypeConverter().ConvertToString(value, def.delimiter)
+	if err != nil {
+		return nil, value, err
+	}
+	parsed, err = parseValue(text, def.valueType, def.delimiter)
+	return parsed, text, err
 }

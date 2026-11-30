@@ -163,7 +163,7 @@ func statusCommand(ctx *kli.CommandContext) error {
 }
 ```
 
-Definitions on `cfg` itself are global: shared by every command. Their flags are parsed from the arguments **before** the command word (`myapp --verbose deploy ...`), and `kli.Get` resolves a key in the command's definitions first, then in the global ones.
+Definitions on `cfg` itself are global: shared by every command. Their flags go **after** the command word, among the command's own flags (`myapp deploy --verbose`); `myapp --verbose deploy` is an error. Without a command word they belong to the default command, if there is one. Define them before the commands: a command with its own `Config` accepts only the global definitions that exist when `Config` is called. `kli.Get` resolves a key in the command's definitions first, then in the global ones.
 
 ## Configuration
 
@@ -180,6 +180,24 @@ cc.Define("TIMEOUT").Duration().Default(30 * time.Second)
 cc.Define("TAGS").StringSlice().Default([]string{"v1", "api"})
 cc.Define("NUMBERS").Int64Slice().Default([]int64{1, 2, 3})
 ```
+
+### Repeated flags
+
+A slice flag collects every occurrence, under any of its names. Each value is also split by the delimiter (a comma by default):
+
+```go
+cc.Define("TAGS").StringSlice().Flag("t").Flag("tag")
+// -t a --tag b,c  ->  ["a", "b", "c"]
+```
+
+Use `Delimiter("")` to keep each value exactly as typed, as `docker build --build-arg` does:
+
+```go
+cc.Define("BUILD_ARGS").StringSlice().Flag("build-arg").Delimiter("")
+// --build-arg HOSTS=a,b --build-arg DEBUG=1  ->  ["HOSTS=a,b", "DEBUG=1"]
+```
+
+With an empty delimiter an environment variable gives a single item, and a list in a configuration file one item per element. Empty values are ignored. Flags replace the values of other sources; they are not added to them. Repeating a flag of any other type keeps the last value.
 
 ### Validation
 
@@ -279,6 +297,8 @@ if s.IsSet() {
 ```
 
 `cfg.Destroy()` wipes all stored secrets.
+
+Help doesn't show a secret's default, and an error about a rejected secret value reads `invalid value (not shown: secret)`, so that neither prints it. This covers custom validations too.
 
 ## Commands
 
@@ -503,10 +523,10 @@ Returned by `cfg.Define(key)` and `cc.Define(key)`:
 | ------ | ----------- |
 | `String()`, `Int64()`, `Float64()`, `Bool()`, `Duration()`, `StringSlice()`, `Int64Slice()` | Set value type |
 | `Env(name)` | Environment variable name |
-| `Flag(name)` | Command-line flag name; repeat it to add aliases (`Flag("f").Flag("file")`). `h` and `help` are reserved, and a name can belong to only one definition per command |
+| `Flag(name)` | Command-line flag name; repeat it to add aliases (`Flag("f").Flag("file")`). Passing more than one adds up on a slice; otherwise the last one wins. `h` and `help` are reserved, and a name can belong to only one definition per command |
 | `File(key)` | Config-file key name |
 | `Default(value)` | Default value |
-| `Delimiter(d)` | Delimiter for parsing slice flag values |
+| `Delimiter(d)` | Delimiter that splits slice values (default `,`); `""` disables splitting |
 | `Required()` | Mark as required |
 | `Secret()` | Guarded memory; masked in output |
 | `Description(text)` | Text for help |

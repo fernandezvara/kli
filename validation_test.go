@@ -358,13 +358,21 @@ func getMatchingString(pattern string) string {
 }
 
 func TestValidationCache_MemoryEfficiency(t *testing.T) {
-	// Test that cache doesn't grow indefinitely with unique patterns
+	// Test that the cache keeps one entry per unique pattern
+	pattern := func(i int) string { return fmt.Sprintf("^pattern%d$", i) }
+	// The cache is global: leave it as found, so that the test can run again
+	t.Cleanup(func() {
+		validationCache.mu.Lock()
+		defer validationCache.mu.Unlock()
+		for i := range 100 {
+			delete(validationCache.regexCache, pattern(i))
+		}
+	})
 	initialCacheSize := len(validationCache.regexCache)
 
-	// Create validations with unique patterns
-	for i := range 100 {
-		pattern := fmt.Sprintf("^pattern%d$", i)
-		validation := validateRegexp(pattern)
+	// Create validations with unique patterns, using each one twice
+	for i := range 200 {
+		validation := validateRegexp(pattern(i % 100))
 		_ = validation.Check("pattern0") // This should trigger caching
 	}
 

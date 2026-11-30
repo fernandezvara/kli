@@ -192,6 +192,8 @@ func TestParseValueStringSlice(t *testing.T) {
 		{"single", ",", []string{"single"}, false},
 		{"", ",", nil, true},                     // empty string returns nil
 		{"a,,b", ",", []string{"a", "b"}, false}, // empty elements removed
+		{" a,b ", "", []string{" a,b "}, false},  // no delimiter, no splitting
+		{"", "", nil, true},
 	}
 
 	for _, tt := range tests {
@@ -237,6 +239,8 @@ func TestParseValueInt64Slice(t *testing.T) {
 		{"42", ",", []int64{42}, false, false},
 		{"", ",", nil, false, true},                // empty string returns nil
 		{"1,,2", ",", []int64{1, 2}, false, false}, // empty elements removed
+		{"42", "", []int64{42}, false, false},
+		{"1,2", "", nil, true, false}, // no delimiter, no splitting
 		{"1,invalid,3", ",", nil, true, false},
 	}
 

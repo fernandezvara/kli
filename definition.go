@@ -192,8 +192,9 @@ func (b *DefinitionBuilder) Env(envVar string) *DefinitionBuilder {
 }
 
 // Flag adds a command-line flag name. Call it more than once to give the same
-// value several names, such as Flag("f").Flag("file"). If more than one of them
-// is passed, the last one wins. Empty and repeated names are ignored.
+// value several names, such as Flag("f").Flag("file"). A slice collects every
+// occurrence of any of them; for other types the last one wins. Empty and
+// repeated names are ignored.
 func (b *DefinitionBuilder) Flag(flag string) *DefinitionBuilder {
 	if flag != "" && !slices.Contains(b.def.flags, flag) {
 		b.def.flags = append(b.def.flags, flag)
@@ -245,6 +246,8 @@ func (b *DefinitionBuilder) Default(value any) *DefinitionBuilder {
 	return b
 }
 
+// Delimiter sets what splits a slice value into items (default ","). With ""
+// values are not split: each one is an item, kept exactly as given.
 func (b *DefinitionBuilder) Delimiter(d string) *DefinitionBuilder {
 	b.def.delimiter = d
 	return b

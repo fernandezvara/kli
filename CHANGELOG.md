@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.4.0
+
+### Added
+
+- Slice flags can be repeated, collecting every value: `--tag a --tag b` gives `["a", "b"]`.
+- `Delimiter("")` keeps each slice value as given, without splitting or trimming, for flags like `docker build --build-arg`.
+
+### Fixed
+
+- Secrets are no longer printed. Help showed a secret's default, and errors quoted a rejected secret value. Such errors now read `invalid value (not shown: secret)`.
+- `Default("7d")` works for durations, as `7d` does from a flag or variable.
+- The README said global flags go before the command word. They go after it.
+- Numbers in JSON files are read as written. From 1000000 on, `Int64` and `Int64Slice` values were rejected and `String` values read as `1e+06`; integers beyond 2^53 lost precision.
+
+### Changed
+
+- A repeated slice flag, or two of its aliases, no longer keeps only the last value.
+- `Delimiter("")` used to split values into single characters.
+- A very large or very small number in a configuration file, read as a `String`, is written in full: `0.0000001` instead of `1e-07`.
+
 ## v0.3.7
 
 ### Fixed

@@ -42,6 +42,11 @@ func (t ValueType) String() string {
 	}
 }
 
+// isSlice reports whether values of the type are lists
+func (t ValueType) isSlice() bool {
+	return t == TypeStringSlice || t == TypeInt64Slice
+}
+
 // SourceType represents a configuration source type
 type SourceType int
 
@@ -101,6 +106,25 @@ func parseBool(raw string) (bool, error) {
 	}
 }
 
+// parseDuration reads a duration, whatever its source: the format of
+// time.ParseDuration, or a number of days such as "7d"
+func parseDuration(raw string) (time.Duration, error) {
+	if before, ok := strings.CutSuffix(raw, "d"); ok {
+		if days, err := strconv.ParseFloat(before, 64); err == nil {
+			v, err := time.ParseDuration(fmt.Sprintf("%.0fh", days*24))
+			if err != nil {
+				return 0, fmt.Errorf("invalid duration: %s", raw)
+			}
+			return v, nil
+		}
+	}
+	v, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("invalid duration: %s (use format like 15m, 1h, 7d)", raw)
+	}
+	return v, nil
+}
+
 // parseValue parses a string value into the expected type
 func parseValue(raw string, valueType ValueType, delimiter string) (any, error) {
 	if raw == "" {
@@ -133,52 +157,54 @@ func parseValue(raw string, valueType ValueType, delimiter string) (any, error) 
 		return v, nil
 
 	case TypeDuration:
-		// Handle day format (e.g., "7d", "1d")
-		if before, ok := strings.CutSuffix(raw, "d"); ok {
-			daysStr := before
-			if days, err := strconv.ParseFloat(daysStr, 64); err == nil {
-				hours := days * 24
-				v, err := time.ParseDuration(fmt.Sprintf("%.0fh", hours))
-				if err != nil {
-					return nil, fmt.Errorf("invalid duration: %s", raw)
-				}
-				return v, nil
-			}
-		}
-		v, err := time.ParseDuration(raw)
+		v, err := parseDuration(raw)
 		if err != nil {
-			return nil, fmt.Errorf("invalid duration: %s (use format like 15m, 1h, 7d)", raw)
+			return nil, err
 		}
 		return v, nil
 
-	case TypeStringSlice:
-		parts := strings.Split(raw, delimiter)
-		result := make([]string, 0, len(parts))
-		for _, p := range parts {
-			trimmed := strings.TrimSpace(p)
-			if trimmed != "" {
-				result = append(result, trimmed)
-			}
-		}
-		return result, nil
-
-	case TypeInt64Slice:
-		parts := strings.Split(raw, delimiter)
-		result := make([]int64, 0, len(parts))
-		for _, p := range parts {
-			trimmed := strings.TrimSpace(p)
-			if trimmed == "" {
-				continue
-			}
-			v, err := strconv.ParseInt(trimmed, 10, 64)
-			if err != nil {
-				return nil, fmt.Errorf("invalid int64 in array: %s", trimmed)
-			}
-			result = append(result, v)
-		}
-		return result, nil
+	case TypeStringSlice, TypeInt64Slice:
+		return parseSlice([]string{raw}, valueType, delimiter)
 
 	default:
 		return nil, fmt.Errorf("unknown type: %v", valueType)
 	}
+}
+
+// parseSlice builds a []string or []int64 from items, splitting each of them by
+// delimiter and trimming the parts. An empty delimiter keeps each item as it is.
+// Empty parts are dropped, and items that are all empty give no value.
+func parseSlice(items []string, valueType ValueType, delimiter string) (any, error) {
+	if strings.Join(items, "") == "" {
+		return nil, nil
+	}
+
+	parts := make([]string, 0, len(items))
+	for _, item := range items {
+		if delimiter == "" {
+			if item != "" {
+				parts = append(parts, item)
+			}
+			continue
+		}
+		for part := range strings.SplitSeq(item, delimiter) {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				parts = append(parts, trimmed)
+			}
+		}
+	}
+
+	if valueType == TypeStringSlice {
+		return parts, nil
+	}
+
+	numbers := make([]int64, 0, len(parts))
+	for _, part := range parts {
+		v, err := strconv.ParseInt(part, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid int64 in array: %s", part)
+		}
+		numbers = append(numbers, v)
+	}
+	return numbers, nil
 }

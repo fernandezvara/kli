@@ -2,13 +2,14 @@
 package kli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 )
 
 func shouldDisplayDefault(def *Definition) bool {
-	if def.defaultValue == nil {
+	if def.defaultValue == nil || def.secret {
 		return false
 	}
 	if value, ok := def.defaultValue.(string); ok && value == "" {
@@ -21,6 +22,10 @@ func shouldDisplayDefault(def *Definition) bool {
 	}
 	return true
 }
+
+// errSecretValue replaces any error about a rejected secret value, as the
+// reason may quote it
+var errSecretValue = errors.New("invalid value (not shown: secret)")
 
 // ConfigError represents a single configuration error
 type ConfigError struct {

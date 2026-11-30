@@ -2,6 +2,7 @@
 package kli
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -23,8 +24,8 @@ func (tc *TypeConverter) ConvertToString(value any, delimiter string) (string, e
 	switch v := value.(type) {
 	case string:
 		return v, nil
-	case bool, int, int64, float64:
-		return fmt.Sprintf("%v", v), nil
+	case bool, int, int64, float64, json.Number:
+		return formatScalar(v), nil
 	case time.Duration:
 		return v.String(), nil
 	case []string:
@@ -39,11 +40,30 @@ func (tc *TypeConverter) ConvertToString(value any, delimiter string) (string, e
 		// Handle arrays from files - convert to strings and join
 		strs := make([]string, len(v))
 		for i, item := range v {
-			strs[i] = fmt.Sprintf("%v", item)
+			strs[i] = formatScalar(item)
 		}
 		return strings.Join(strs, delimiter), nil
 	default:
 		return "", fmt.Errorf("unsupported value type: %T", v)
+	}
+}
+
+// formatScalar writes a single value as text. Numbers are written without an
+// exponent, so that a large integer can be read as one.
+func formatScalar(value any) string {
+	switch v := value.(type) {
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case json.Number:
+		// An integer is kept as written; 80.0 and 1e6 are integers too
+		if strings.ContainsAny(v.String(), ".eE") {
+			if f, err := v.Float64(); err == nil {
+				return formatScalar(f)
+			}
+		}
+		return v.String()
+	default:
+		return fmt.Sprintf("%v", v)
 	}
 }
 
@@ -61,7 +81,7 @@ func (tc *TypeConverter) ConvertToDisplayString(value any, delimiter string) str
 // IsSupportedType checks if a type is supported for conversion
 func (tc *TypeConverter) IsSupportedType(value any) bool {
 	switch value.(type) {
-	case string, bool, int, int64, float64, time.Duration:
+	case string, bool, int, int64, float64, json.Number, time.Duration:
 		return true
 	case []string, []int64, []any:
 		return true
@@ -175,9 +195,9 @@ func convertDefaultValue(value any, targetType ValueType) (any, error) {
 	case TypeDuration:
 		switch v := value.(type) {
 		case string:
-			parsed, err := time.ParseDuration(v)
+			parsed, err := parseDuration(v)
 			if err != nil {
-				return nil, fmt.Errorf("cannot convert string '%s' to duration: %w", v, err)
+				return nil, err
 			}
 			return parsed, nil
 		case int, int8, int16, int32, int64:

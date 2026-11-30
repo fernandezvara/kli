@@ -55,6 +55,28 @@ func (b *boolFlag) Set(s string) error {
 
 func (b *boolFlag) IsBoolFlag() bool { return true }
 
+// listSeparator joins the values of a repeated slice flag. A command-line
+// argument cannot contain it.
+const listSeparator = "\x00"
+
+// listFlag collects every occurrence of a slice flag
+type listFlag string
+
+func (l *listFlag) String() string {
+	if l == nil {
+		return ""
+	}
+	return string(*l)
+}
+
+func (l *listFlag) Set(s string) error {
+	if *l != "" {
+		*l += listSeparator
+	}
+	*l += listFlag(s)
+	return nil
+}
+
 // checkDuplicateFlags returns an error if two definitions use one flag name
 func checkDuplicateFlags(defs map[string]*Definition) error {
 	owners := make(map[string]string) // flag name -> definition key
@@ -114,18 +136,21 @@ func (fp *flagParser) parseFlags(args []string, defs map[string]*Definition, fla
 		if len(def.flags) == 0 {
 			continue
 		}
-		// All the names of a definition share one value, so any of them sets
-		// it and the last one on the command line wins.
+		// All the names of a definition share one value. A slice collects every
+		// occurrence of any of them; for other types the last one wins.
 		p := new(string)
 		values[key] = p
 		for _, name := range def.flags {
-			if def.valueType == TypeBool {
+			switch {
+			case def.valueType == TypeBool:
 				flagSet.Var((*boolFlag)(p), name, def.description)
-				continue
+			case def.valueType.isSlice():
+				flagSet.Var((*listFlag)(p), name, def.description)
+			default:
+				// Every other flag is a string here; the type conversion
+				// happens during config processing.
+				flagSet.StringVar(p, name, "", def.description)
 			}
-			// Every other flag is a string here; the type conversion happens
-			// during config processing.
-			flagSet.StringVar(p, name, "", def.description)
 		}
 	}
 
@@ -154,6 +179,7 @@ func (fp *flagParser) ConvertFlagErrorsToConfigErrors(errs []error, defs map[str
 		// Try to extract the problematic flag from the error message
 		errMsg := err.Error()
 		var flagName string
+		var quotesValue bool // the error repeats what was given
 
 		// Common flag error patterns, each followed by the flag name, as in
 		// "flag needs an argument: -dry-run"
@@ -174,7 +200,7 @@ func (fp *flagParser) ConvertFlagErrorsToConfigErrors(errs []error, defs map[str
 			if value, quoteErr := strconv.QuotedPrefix(rest); quoteErr == nil {
 				rest, found = strings.CutPrefix(rest[len(value):], " for -")
 				if name, reason, ok := strings.Cut(rest, ": "); found && ok {
-					flagName, err = name, errors.New(reason)
+					flagName, err, quotesValue = name, errors.New(reason), true
 				}
 			}
 		}
@@ -203,6 +229,10 @@ func (fp *flagParser) ConvertFlagErrorsToConfigErrors(errs []error, defs map[str
 				def.flags = []string{flagName}
 			}
 			flagName = "unknown_flag"
+		}
+
+		if def.secret && quotesValue {
+			err = errSecretValue
 		}
 
 		// Create ConfigError
