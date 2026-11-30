@@ -298,10 +298,13 @@ func TestHelpSummariesAndDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := h.stdout.String()
-	for _, w := range []string{"leaf summary", "leaf details", "more details", "--mode string (default: fast)"} {
+	for _, w := range []string{"leaf details", "more details", "--mode string (default: fast)"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("leaf help lacks %q: %q", w, out)
 		}
+	}
+	if strings.Contains(out, "leaf summary") {
+		t.Errorf("LongHelp should replace ShortHelp on a command's own help: %q", out)
 	}
 	if strings.Contains(out, "default: )") || strings.Contains(out, "default: ,") {
 		t.Errorf("an empty default should not be shown: %q", out)

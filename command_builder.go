@@ -40,6 +40,12 @@ func (b *CommandBuilder) LongHelp(help string) *CommandBuilder {
 	return b
 }
 
+// CustomHelp replaces the command's generated help page with this text
+func (b *CommandBuilder) CustomHelp(help string) *CommandBuilder {
+	b.cmd.CustomHelp = help
+	return b
+}
+
 // Aliases sets the command aliases
 func (b *CommandBuilder) Aliases(aliases ...string) *CommandBuilder {
 	b.cmd.Aliases = aliases

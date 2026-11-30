@@ -44,6 +44,8 @@ func portSecurityValidator(value any) error {
 func main() {
 	cfg := kli.New()
 
+	cfg.CustomHelp("This is a custom help message for the CLI tool just to show this feature works.")
+
 	// Global configuration (available to all commands)
 	cfg.Define("VERBOSE").
 		Bool().
@@ -120,6 +122,8 @@ func setupGlobalMiddleware(cfg *kli.Config) {
 
 // setupCommands defines all commands with their configurations and middleware
 func setupCommands(cfg *kli.Config) {
+	cfg.LongHelp("Deploy and manage the application, its containers and its users.")
+
 	// Deploy command
 	cfg.Command("deploy").
 		Func(deployCommand).
@@ -376,27 +380,6 @@ View, validate, and manage application configuration.`).
 				Description("Only validate configuration")
 		})
 
-		// Help command with custom help
-	cfg.Command("help").
-		Func(helpCommand).
-		ShortHelp("Show help").
-		LongHelp(`Display comprehensive help for the CLI tool.
-
-This command provides detailed help information for all available commands.
-You can get help for specific commands by using 'cli-tool help <command>'.
-
-Available commands include:
-- deploy: Deploy the application to different environments
-- docker: Manage Docker containers (run, stop, logs, status)
-- admin-users: Manage user accounts and permissions
-- admin-shutdown: Safely shutdown the service
-- status: Show comprehensive system status
-- config: Manage configuration settings
-
-Use 'cli-tool <command> --help' for detailed command-specific help including
-all available options, environment variables, and examples.`).
-		Aliases("--help", "-h")
-
 	// Test command with custom help
 	cfg.Command("custom-test").
 		Func(func(ctx *kli.CommandContext) error {
@@ -404,18 +387,19 @@ all available options, environment variables, and examples.`).
 			return nil
 		}).
 		ShortHelp("Test custom help functionality").
-		LongHelp(`This is a test command that demonstrates the custom help functionality.
+		CustomHelp(`Usage: cli-tool custom-test --test-value <value>
 
-When you run this command with --help, you'll see this custom LongHelp text
+This is a test command that demonstrates the custom help functionality.
+
+When you run this command with --help, you'll see this CustomHelp text
 instead of the standard template-based help output.
 
 The custom help system allows developers to provide detailed, narrative-style
 help that better explains the command's purpose and usage patterns.
 
 Features demonstrated:
-- LongHelp text display
-- Integration with validation errors when present
-- Template-based formatting for consistency`).
+- CustomHelp text instead of the generated page
+- The generated configuration errors when a value is missing or invalid`).
 		Config(func(cc *kli.CommandConfig) {
 			cc.Define("TEST_VALUE").
 				String().
@@ -580,26 +564,6 @@ func configCommand(ctx *kli.CommandContext) error {
 		}
 	}
 
-	return nil
-}
-
-func helpCommand(ctx *kli.CommandContext) error {
-	fmt.Printf("=== Help Command ===\n")
-	fmt.Printf("CLI Tool - Comprehensive Command Management\n\n")
-	fmt.Printf("Available Commands:\n")
-	fmt.Printf("  deploy        Deploy application\n")
-	fmt.Printf("  docker        Docker container operations\n")
-	fmt.Printf("    run         Run Docker container\n")
-	fmt.Printf("    stop        Stop Docker container\n")
-	fmt.Printf("    logs        View container logs\n")
-	fmt.Printf("    status      Check container status\n")
-	fmt.Printf("  admin-users   Manage users\n")
-	fmt.Printf("  admin-shutdown Shutdown the service\n")
-	fmt.Printf("  status        Show system status\n")
-	fmt.Printf("  config        Manage configuration\n")
-	fmt.Printf("  help          Show this help\n\n")
-	fmt.Printf("Use 'cli-tool <command> --help' for command-specific help\n")
-	fmt.Printf("Use 'cli-tool docker <subcommand> --help' for docker subcommand help\n")
 	return nil
 }
 

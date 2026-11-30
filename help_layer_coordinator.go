@@ -15,6 +15,7 @@ type helpCoordinator struct {
 	output     helpOutput
 	executable string
 	extractor  *unifiedExtractor
+	app        *Config // holds the program's own help texts; may be nil
 }
 
 // newHelpCoordinator creates a new help coordinator
@@ -129,7 +130,12 @@ func (hc *helpCoordinator) ShowHelpWithCommands(command, subcommand string, full
 		// command's help, looked up below. Otherwise list the commands (the
 		// default command's own help is `app <its name> --help` or the flags
 		// of its alias).
-		if _, exists := commands[""]; !exists || len(commands) != 1 {
+		_, exists := commands[""]
+		configOnly := exists && len(commands) == 1
+		if custom := hc.appCustomHelp(); custom != "" && len(errors) == 0 {
+			return hc.printCustomHelp(custom)
+		}
+		if !configOnly {
 			return hc.showGlobalHelp(commands)
 		}
 	}
@@ -162,6 +168,11 @@ func (hc *helpCoordinator) ShowHelpWithCommands(command, subcommand string, full
 		return hc.showSimpleCommandHelp(command, subcommand, errors)
 	}
 
+	// Custom help replaces the whole page, but never hides errors
+	if cmd.CustomHelp != "" && len(errors) == 0 {
+		return hc.printCustomHelp(cmd.CustomHelp)
+	}
+
 	// Determine help mode
 	mode := helpModeEssential
 	if full {
@@ -181,17 +192,13 @@ func (hc *helpCoordinator) renderCommandHelp(cmd *Command, command, subcommand s
 	output.WriteString(hc.RenderUsage(usageData))
 	output.WriteString("\n\n")
 
-	// Description layer (only if command has description)
-	if cmd.LongHelp != "" || cmd.ShortHelp != "" {
-		description := cmd.ShortHelp
-		if cmd.LongHelp != "" && !strings.HasPrefix(cmd.LongHelp, description) {
-			if description != "" {
-				description += "\n\n"
-			}
-			description += cmd.LongHelp
-		} else if cmd.LongHelp != "" {
-			description = cmd.LongHelp
-		}
+	// Description layer: LongHelp, else ShortHelp. The default command of a
+	// program without other commands falls back to the program's texts.
+	description := helpDescription(cmd.LongHelp, cmd.ShortHelp)
+	if description == "" && command == "" {
+		description = hc.appDescription()
+	}
+	if description != "" {
 		output.WriteString(description)
 		output.WriteString("\n\n")
 	}
@@ -242,7 +249,7 @@ func (hc *helpCoordinator) showGlobalHelp(commands map[string]*Command) error {
 	}{
 		Executable:  hc.executable,
 		Commands:    commandsData.commands,
-		Description: "", // No description for global help
+		Description: hc.appDescription(),
 	}
 
 	// Create template with custom functions
@@ -263,6 +270,33 @@ func (hc *helpCoordinator) showGlobalHelp(commands map[string]*Command) error {
 	}
 
 	return hc.output.Print(builder.String())
+}
+
+// helpDescription picks the description shown on a help page
+func helpDescription(long, short string) string {
+	if long != "" {
+		return long
+	}
+	return short
+}
+
+func (hc *helpCoordinator) appDescription() string {
+	if hc.app == nil {
+		return ""
+	}
+	return helpDescription(hc.app.longHelp, hc.app.shortHelp)
+}
+
+func (hc *helpCoordinator) appCustomHelp() string {
+	if hc.app == nil {
+		return ""
+	}
+	return hc.app.customHelp
+}
+
+// printCustomHelp prints a custom help page as written, ending in one newline
+func (hc *helpCoordinator) printCustomHelp(text string) error {
+	return hc.output.Print(strings.TrimRight(text, "\n") + "\n")
 }
 
 // showSimpleCommandHelp shows basic help when commands map is not available

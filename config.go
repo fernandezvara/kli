@@ -29,6 +29,10 @@ type Config struct {
 	stdout io.Writer           // nil means os.Stdout
 	stderr io.Writer           // nil means os.Stderr
 	name   string              // program name in help; "" means the executable's name
+
+	shortHelp  string // the program's description in the general help
+	longHelp   string // used instead of shortHelp when set
+	customHelp string // replaces the general help page
 }
 
 // New creates a new Config instance
@@ -71,6 +75,25 @@ func (c *Config) SetName(name string) *Config {
 	if c.helpService != nil {
 		c.helpService = nil
 	}
+	return c
+}
+
+// ShortHelp describes the program in the general help. It applies to the
+// Config that New returns, not to a command's CommandConfig.
+func (c *Config) ShortHelp(help string) *Config {
+	c.shortHelp = help
+	return c
+}
+
+// LongHelp describes the program in the general help, instead of ShortHelp
+func (c *Config) LongHelp(help string) *Config {
+	c.longHelp = help
+	return c
+}
+
+// CustomHelp replaces the generated general help page with this text
+func (c *Config) CustomHelp(help string) *Config {
+	c.customHelp = help
 	return c
 }
 
@@ -301,6 +324,7 @@ func (c *Config) GenerateHelp() string {
 func (c *Config) getHelpService() *helpService {
 	if c.helpService == nil {
 		c.helpService = newHelpService()
+		c.helpService.coordinator.app = c
 		c.helpService.SetOutput(&ConsoleHelpOutput{W: c.stdout})
 		if c.name != "" {
 			c.helpService.coordinator.executable = c.name

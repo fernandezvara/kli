@@ -313,6 +313,22 @@ There are no positional-argument declarations: pass values as flags or environme
 
 `app --help`, `app help`, `app help <command>`, `app <command> --help` and `app <group> help` all print help (`-h`, `--h` and `-help` work like `--help`). A help flag works in any position before `--`, unless it is the value of the flag in front of it. A word after a group command that is not one of its subcommands (`app user zzz`) is a usage error.
 
+A help page shows `CustomHelp`, else the generated page described by `LongHelp`, else by `ShortHelp`. `CustomHelp` is printed as written and replaces the whole page, including the lists of commands, flags and environment variables, for every help flag. Configuration errors are still reported with the generated page.
+
+```go
+cfg.LongHelp("Manage deployments.") // app --help, app help
+cfg.CustomHelp(appHelp)             // replaces that page
+
+cfg.Command("deploy").
+    CustomHelp(deployHelp)          // app deploy --help, app help deploy
+
+users := cfg.Command("user").ShortHelp("Manage users")
+users.SubCommand("list").
+    CustomHelp(listHelp)            // app user list --help
+```
+
+In a program whose only command is `""`, the general help is that command's help: the program's `CustomHelp`, else the command's, and so on.
+
 ## Exit codes, environment and I/O
 
 `Execute` never exits the process. It returns an error, and `kli.ExitCode(err)` gives the exit code to end with:
@@ -486,6 +502,8 @@ Returned by `cfg.Define(key)` and `cc.Define(key)`:
 | `Command(name)` | Define a command (`""` is the default command) |
 | `Execute(args)` | Route and run; returns an error carrying an exit code |
 | `SetName(name)` | Program name shown in usage lines |
+| `ShortHelp(text)`, `LongHelp(text)` | Program description in the general help |
+| `CustomHelp(text)` | Replaces the generated general help page |
 | `SetEnv(fn)` | Replace the environment lookup (default `os.Getenv`) |
 | `SetIO(in, out, err)` | Replace stdin, stdout, stderr |
 | `SetDefaultPriority(p)` | Global default source priority |
@@ -504,6 +522,7 @@ Returned by `cfg.Define(key)` and `cc.Define(key)`:
 | ------ | ----------- |
 | `Func(fn)` | Command function |
 | `ShortHelp(text)`, `LongHelp(text)` | Help text |
+| `CustomHelp(text)` | Replaces the generated help page |
 | `Aliases(names...)` | Command aliases |
 | `Config(fn)` | Command-specific definitions via `cc.Define` |
 | `SubCommand(name)` | Add a subcommand |

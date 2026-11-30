@@ -104,8 +104,8 @@ Shared by all commands; they are also available as environment variables (`VERBO
 ### config
 `cli-tool config` — `--show-secrets`, `--validate-only`
 
-### help, custom-test
-`help` prints a custom help page (aliases `--help`, `-h`); `custom-test` shows how command definitions combine with custom help.
+### custom-test
+`custom-test --help` prints the command's `CustomHelp` text instead of the generated page. `cli-tool help` prints the program's `CustomHelp` text, and the other commands use the generated help.
 
 ## Middleware pipeline
 

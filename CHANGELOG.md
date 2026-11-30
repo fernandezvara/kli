@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.5
+
+### Added
+
+- `CustomHelp(text)` on commands and subcommands replaces their generated help page. Configuration errors are still reported with the generated page.
+- `Config` has `ShortHelp`, `LongHelp` and `CustomHelp` for the general help.
+
+### Changed
+
+- A command's help shows its `LongHelp`, else its `ShortHelp`. Before, it showed both. Command lists are unchanged.
+
 ## v0.3.4
 
 ### Changed

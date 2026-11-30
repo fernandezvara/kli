@@ -50,9 +50,7 @@ func (tc *templateComposer) registerDefaultPartials() {
 {{else}}  {{printf "%-12s" .Name}} {{.Description}}
 {{end}}{{end}}
 
-Use '{{.Executable}} <command> --help' for command-specific help{{else}}{{if .Description}}{{.Description}}
-
-{{end}}Use '{{.Executable}} --help' for configuration options{{end}}
+Use '{{.Executable}} <command> --help' for command-specific help{{else}}Use '{{.Executable}} --help' for configuration options{{end}}
 `
 }
 
@@ -107,7 +105,8 @@ func (tc *templateComposer) ComposeGlobalTemplate() string {
 		return cached
 	}
 
-	template := tc.partials["global_usage"] + "\n\n" + tc.partials["global_commands"]
+	template := tc.partials["global_usage"] + "\n\n" +
+		"{{with .Description}}{{.}}\n\n{{end}}" + tc.partials["global_commands"]
 	tc.cache["global"] = template
 	return template
 }

@@ -9,6 +9,7 @@ type Command struct {
 	Func        CommandFunc
 	ShortHelp   string
 	LongHelp    string
+	CustomHelp  string // replaces the generated help page
 	Aliases     []string
 	Definitions map[string]*Definition
 	SubCommands map[string]*Command
