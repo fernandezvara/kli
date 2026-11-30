@@ -131,7 +131,7 @@ func (cr *commandRouter) RouteWithHelpHandling(args []string, config *Config) (*
 		if suggestions := config.findSuggestions(commandName); suggestions != "no similar commands found" {
 			msg += fmt.Sprintf("\nDid you mean: %s?", suggestions)
 		}
-		return nil, nil, usageError(errors.New(msg), false)
+		return nil, nil, config.inputError("", errors.New(msg))
 	}
 
 	// Create initial command context

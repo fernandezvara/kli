@@ -39,7 +39,7 @@ func TestArgumentsAreRejectedByDefault(t *testing.T) {
 			if ran {
 				t.Error("the command ran")
 			}
-			if ExitCode(err) != ExitUsage || IsReported(err) || err.Error() != `unknown argument: "stray"` {
+			if ExitCode(err) != ExitUsage || !IsReported(err) || err.Error() != `unknown argument: "stray"` {
 				t.Errorf("code %d reported %v err %v\n%s", ExitCode(err), IsReported(err), err, h.stderr)
 			}
 		})
@@ -119,5 +119,51 @@ func TestArgumentsWithoutCommands(t *testing.T) {
 		if err := setup(true).run(strings.Fields(line)...); err != nil {
 			t.Errorf("%s with AllowArgs: %v", line, err)
 		}
+	}
+}
+
+func TestWrongCommandLinesAreExplained(t *testing.T) {
+	run := func(*CommandContext) error { return nil }
+	withCommands := func(h *harness) {
+		h.cfg.Command("status").Func(run)
+		user := h.cfg.Command("user")
+		user.SubCommand("list").Func(run)
+		h.cfg.Command("broken")
+	}
+	defaultOnly := func(h *harness) { h.cfg.Command("").Func(run) }
+	noCommands := func(h *harness) { h.cfg.Define("NAME").String().Flag("name") }
+
+	tests := []struct {
+		line  string
+		setup func(*harness)
+		code  int
+		want  string // everything printed to stderr
+	}{
+		{"stauts", withCommands, ExitUsage,
+			"Error: unknown command: \"stauts\"\nDid you mean: status?\nRun 'app --help' for usage.\n"},
+		{"status stray", withCommands, ExitUsage,
+			"Error: unknown argument: \"stray\"\nRun 'app status --help' for usage.\n"},
+		{"user list stray", withCommands, ExitUsage,
+			"Error: unknown argument: \"stray\"\nRun 'app user list --help' for usage.\n"},
+		{"user typo", withCommands, ExitUsage,
+			"Error: unknown command \"typo\" for \"user\"\nRun 'app user --help' for usage.\n"},
+		{"broken", withCommands, ExitFailure,
+			"Error: command 'broken' has no implementation\n"},
+		{"--name a stray", noCommands, ExitUsage, "Error: unknown argument: \"stray\"\n"},
+		{"-- stray", defaultOnly, ExitUsage,
+			"Error: unknown argument: \"stray\"\nRun 'app --help' for usage.\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			h := newHarness(nil)
+			tt.setup(h)
+			err := h.run(strings.Fields(tt.line)...)
+			if ExitCode(err) != tt.code || !IsReported(err) {
+				t.Errorf("code %d reported %v err %v", ExitCode(err), IsReported(err), err)
+			}
+			if got := h.stderr.String(); got != tt.want {
+				t.Errorf("stderr = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

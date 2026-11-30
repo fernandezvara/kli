@@ -346,13 +346,31 @@ In a program whose only command is `""`, the general help is that command's help
 | Unknown command, flag or argument, missing or invalid flag value, unknown subcommand | `2` (`kli.ExitUsage`) |
 | A command returned `kli.Exit(code, err)` | `code` |
 
+A wrong command line is explained on stderr, so a user is never left with only an exit code:
+
+```
+Error: unknown argument: "stray"
+Run 'app status --help' for usage.
+```
+
+The library prints:
+
+| Problem | Printed |
+|---|---|
+| Unknown command or subcommand | The word, similar command names if any, and the help command to run |
+| Unknown argument | The argument and the help command to run (without it in a program with no commands) |
+| Unknown flag, missing or invalid value | A usage line and the configuration errors |
+| A command with no `Func` and no subcommands | The command name (exit code 1) |
+
+`Execute` still returns an error for each, and `kli.IsReported(err)` is true. Errors returned by your commands are not printed: do that in `main`. Check `IsReported` so nothing shows twice, and use `ExitCode` so a wrong command line exits with 2:
+
 ```go
 func main() {
     cfg := kli.New()
     // ... definitions and commands ...
     err := cfg.Execute(os.Args)
     if err != nil && !kli.IsReported(err) {
-        fmt.Fprintln(os.Stderr, err) // configuration errors were already printed
+        fmt.Fprintln(os.Stderr, err) // your commands' errors; the library prints its own
     }
     os.Exit(kli.ExitCode(err))
 }

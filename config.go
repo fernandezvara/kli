@@ -410,7 +410,7 @@ func (c *Config) Execute(args []string) error {
 			if len(parsed.Errors) > 0 {
 				errs = flagParser.ConvertFlagErrorsToConfigErrors(parsed.Errors, c.definitions)
 			} else if left := parsed.FlagSet.Args(); len(left) > 0 && !c.allowArgs {
-				return unknownArgument(left[0])
+				return c.inputError("", unknownArgument(left[0]))
 			}
 		}
 

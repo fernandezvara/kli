@@ -44,7 +44,7 @@ func portSecurityValidator(value any) error {
 func main() {
 	cfg := kli.New()
 
-	cfg.CustomHelp("This is a custom help message for the CLI tool just to show this feature works.")
+	// cfg.CustomHelp("This is a custom help message for the CLI tool just to show this feature works.")
 
 	// Global configuration (available to all commands)
 	cfg.Define("VERBOSE").
@@ -90,9 +90,11 @@ func main() {
 	setupCommands(cfg)
 
 	// Execute with unified API
-	if err := cfg.Execute(os.Args); err != nil {
-		os.Exit(1)
+	err := cfg.Execute(os.Args)
+	if err != nil && !kli.IsReported(err) {
+		fmt.Fprintln(os.Stderr, err) // the library prints its own errors
 	}
+	os.Exit(kli.ExitCode(err))
 }
 
 // setupGlobalMiddleware configures middleware that applies to all commands

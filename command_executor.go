@@ -77,7 +77,8 @@ func (ce *commandExecutor) validateCommand(cmd *Command, ctx *CommandContext) *C
 		// A word that names no subcommand is a usage error, not a request for help.
 		if len(ctx.Args) > 0 && !strings.HasPrefix(ctx.Args[0], "-") {
 			return &CommandResult{
-				Error:    usageError(fmt.Errorf("unknown command %q for %q", ctx.Args[0], ctx.Command), false),
+				Error: ctx.GlobalConfig.inputError(ctx.Command,
+					fmt.Errorf("unknown command %q for %q", ctx.Args[0], ctx.Command)),
 				ExitCode: ExitUsage,
 			}
 		}
@@ -95,7 +96,9 @@ func (ce *commandExecutor) validateCommand(cmd *Command, ctx *CommandContext) *C
 	}
 
 	if cmd.Func == nil {
-		return errorResult(fmt.Errorf("command '%s' has no implementation", ctx.Command))
+		err := fmt.Errorf("command '%s' has no implementation", ctx.Command)
+		_, _ = fmt.Fprintln(ctx.GlobalConfig.errOut(), "Error:", err)
+		return errorResult(&ExitError{Code: ExitFailure, Err: err, Reported: true})
 	}
 
 	return nil // Continue with execution
@@ -153,7 +156,9 @@ func rejectArguments(cmd *Command, ctx *CommandContext) *CommandResult {
 	if cmd.AllowArgs || len(ctx.positional) == 0 {
 		return nil
 	}
-	return &CommandResult{Error: unknownArgument(ctx.positional[0]), ExitCode: ExitUsage}
+	command := strings.TrimSpace(ctx.Command + " " + ctx.SubCommand)
+	err := ctx.GlobalConfig.inputError(command, unknownArgument(ctx.positional[0]))
+	return &CommandResult{Error: err, ExitCode: ExitUsage}
 }
 
 // executeWithMiddleware applies middleware and executes the command

@@ -3,6 +3,8 @@ package kli
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 )
 
 // Process exit codes used by the library. Command functions may return any
@@ -60,9 +62,24 @@ func IsReported(err error) bool {
 	return errors.As(err, &ee) && ee.Reported
 }
 
-// unknownArgument is the usage error for an argument that nothing accepts
+// inputError tells the user what is wrong with the command line, and where to
+// find help for command (the program itself if empty). It returns the reported
+// usage error for it.
+func (c *Config) inputError(command string, err error) error {
+	message := fmt.Sprintf("Error: %v\n", err)
+	// A program without commands has no help page to point to
+	if c != nil && len(c.commands) > 0 {
+		words := []string{c.getHelpService().coordinator.executable, command, "--help"}
+		words = slices.DeleteFunc(words, func(word string) bool { return word == "" })
+		message += fmt.Sprintf("Run '%s' for usage.\n", strings.Join(words, " "))
+	}
+	_, _ = fmt.Fprint(c.errOut(), message)
+	return usageError(err, true)
+}
+
+// unknownArgument is the error for an argument that nothing accepts
 func unknownArgument(arg string) error {
-	return usageError(fmt.Errorf("unknown argument: %q", arg), false)
+	return fmt.Errorf("unknown argument: %q", arg)
 }
 
 func usageError(err error, reported bool) error {

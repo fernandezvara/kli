@@ -48,7 +48,7 @@ func TestExitCodes(t *testing.T) {
 		{"chosen code", []string{"three"}, 3, false, ""},
 		{"silent chosen code", []string{"silent"}, 4, false, ""},
 		{"code inside a chain", []string{"wrapped"}, 5, false, ""},
-		{"unknown command", []string{"nope"}, 2, false, ""},
+		{"unknown command", []string{"nope"}, 2, true, `unknown command: "nope"`},
 		{"missing required flag", []string{"need"}, 2, true, "--realm"},
 		{"unknown flag", []string{"need", "--realm", "r", "--bogus"}, 2, true, "bogus"},
 		{"flag without value", []string{"need", "--realm"}, 2, true, "realm"},
@@ -213,7 +213,7 @@ func TestGroupAndStrayArguments(t *testing.T) {
 
 	// A word that names no subcommand is a usage error, not help.
 	err := h.run("user", "zzz")
-	if ExitCode(err) != 2 || IsReported(err) || err == nil || !strings.Contains(err.Error(), `"zzz"`) {
+	if ExitCode(err) != 2 || !IsReported(err) || !strings.Contains(h.stderr.String(), `"zzz"`) {
 		t.Errorf("user zzz: code %d reported %v err %v", ExitCode(err), IsReported(err), err)
 	}
 	// A group alone prints its help.

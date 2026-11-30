@@ -214,10 +214,12 @@ Use --help or --full-help to see all available options.`).
 		})
 
 	// Execute configuration (single unified entry point)
-	if err := cfg.Execute(os.Args); err != nil {
-		os.Exit(1)
+	err := cfg.Execute(os.Args)
+	cfg.Destroy()
+	if err != nil && !kli.IsReported(err) {
+		fmt.Fprintln(os.Stderr, err) // the library prints its own errors
 	}
-	defer cfg.Destroy()
+	os.Exit(kli.ExitCode(err))
 }
 
 // Helper function to mask secrets in output

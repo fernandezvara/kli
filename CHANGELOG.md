@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.7
+
+### Fixed
+
+- Unknown commands and unknown arguments are printed to stderr, with the help command to run. Before, `Execute` only returned them, so a program that didn't print the error exited in silence. So is a command with no implementation.
+
+### Changed
+
+- `IsReported` is true for those errors. A program that prints every error without checking it shows them twice.
+- The `cli-tool` and `web-server` examples print their commands' errors and exit with `ExitCode`.
+
 ## v0.3.6
 
 ### Added
