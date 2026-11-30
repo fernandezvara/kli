@@ -204,7 +204,7 @@ func TestGroupAndStrayArguments(t *testing.T) {
 	h := newHarness(nil)
 	var positional []string
 	u := h.cfg.Command("user").ShortHelp("manage users")
-	u.SubCommand("list").ShortHelp("list").Func(func(ctx *CommandContext) error {
+	u.SubCommand("list").ShortHelp("list").AllowArgs().Func(func(ctx *CommandContext) error {
 		positional = ctx.Positional()
 		return nil
 	}).Config(func(cc *CommandConfig) {
@@ -317,7 +317,7 @@ func TestCommandWithoutFlagsIsStrict(t *testing.T) {
 	h.cfg.Command("plain").Func(func(ctx *CommandContext) error {
 		positional = ctx.Positional()
 		return nil
-	})
+	}).AllowArgs()
 	err := h.run("plain", "--bogus")
 	if ExitCode(err) != 2 || !IsReported(err) || !strings.Contains(h.stderr.String(), "bogus") {
 		t.Errorf("unknown flag: code %d reported %v stderr %q", ExitCode(err), IsReported(err), h.stderr)

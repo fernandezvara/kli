@@ -33,6 +33,8 @@ type Config struct {
 	shortHelp  string // the program's description in the general help
 	longHelp   string // used instead of shortHelp when set
 	customHelp string // replaces the general help page
+
+	allowArgs bool // a program without commands accepts leftover arguments
 }
 
 // New creates a new Config instance
@@ -94,6 +96,14 @@ func (c *Config) LongHelp(help string) *Config {
 // CustomHelp replaces the generated general help page with this text
 func (c *Config) CustomHelp(help string) *Config {
 	c.customHelp = help
+	return c
+}
+
+// AllowArgs lets a program without commands receive arguments that are not
+// flags. Without it they are a usage error. Commands have their own
+// CommandBuilder.AllowArgs.
+func (c *Config) AllowArgs() *Config {
+	c.allowArgs = true
 	return c
 }
 
@@ -389,6 +399,21 @@ func (c *Config) Execute(args []string) error {
 		tempCtx := NewCommandContext(args[1:], c, "", "")
 
 		errs := c.processConfigWithContext(args[1:], tempCtx)
+
+		// Without commands, every argument has to be a known flag
+		if requested, _ := helpRequest(args[1:], c.definitions); !requested {
+			flagParser := c.createServices().FlagParser
+			parsed, err := flagParser.ParseGlobal(args[1:], c.definitions)
+			if err != nil {
+				return err
+			}
+			if len(parsed.Errors) > 0 {
+				errs = flagParser.ConvertFlagErrorsToConfigErrors(parsed.Errors, c.definitions)
+			} else if left := parsed.FlagSet.Args(); len(left) > 0 && !c.allowArgs {
+				return unknownArgument(left[0])
+			}
+		}
+
 		if len(errs) > 0 {
 			// If help is requested, don't show configuration errors
 			if tempCtx.IsHelpRequested() {

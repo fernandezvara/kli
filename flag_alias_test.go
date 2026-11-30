@@ -261,7 +261,7 @@ func TestHelpFlagInAnyPosition(t *testing.T) {
 		h := newHarness(nil)
 		user := h.cfg.Command("user").ShortHelp("manage users")
 		user.SubCommand("list").ShortHelp("list the users").Func(run).Config(config)
-		h.cfg.Command("read").ShortHelp("read things").Func(run).Config(config)
+		h.cfg.Command("read").ShortHelp("read things").Func(run).Config(config).AllowArgs()
 		if withDefault {
 			h.cfg.Command("").ShortHelp("default").Func(run).Config(config)
 		}

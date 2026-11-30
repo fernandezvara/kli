@@ -10,6 +10,7 @@ type Command struct {
 	ShortHelp   string
 	LongHelp    string
 	CustomHelp  string // replaces the generated help page
+	AllowArgs   bool   // accepts arguments left after its flags
 	Aliases     []string
 	Definitions map[string]*Definition
 	SubCommands map[string]*Command

@@ -69,3 +69,4 @@ support_docs/
 examples/cli-tool/cli-tool
 examples/conversions/conversions
 examples/web-server/web-server
+examples/read/read

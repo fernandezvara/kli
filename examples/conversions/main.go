@@ -182,7 +182,7 @@ func cleanupFileConfig() {
 func flagArgs() []string {
 	return []string{
 		"--test_string", "flag_string_value",
-		"--test_bool", "false",
+		"--test_bool=false",
 		"--test_int64", "100",
 		"--test_float64", "9.8696",
 		"--test_duration", "15m",

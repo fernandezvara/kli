@@ -138,9 +138,22 @@ func (ce *commandExecutor) processConfiguration(cmd *Command, ctx *CommandContex
 			}
 			return configErrorResult("configuration errors detected")
 		}
+		if result := rejectArguments(cmd, ctx); result != nil {
+			ctx.execution.Clear() // report the argument, the first thing to fix
+			return result
+		}
 	}
 
 	return nil // Continue with execution
+}
+
+// rejectArguments returns a usage error if arguments are left after the flags of
+// a command that doesn't allow them, and nil otherwise
+func rejectArguments(cmd *Command, ctx *CommandContext) *CommandResult {
+	if cmd.AllowArgs || len(ctx.positional) == 0 {
+		return nil
+	}
+	return &CommandResult{Error: unknownArgument(ctx.positional[0]), ExitCode: ExitUsage}
 }
 
 // executeWithMiddleware applies middleware and executes the command

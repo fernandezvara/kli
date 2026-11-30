@@ -88,7 +88,7 @@ func TestConfigProcessor_Integration(t *testing.T) {
 		},
 	}
 
-	ctx := NewCommandContext([]string{"--debug", "true"}, New(), "test", "")
+	ctx := NewCommandContext([]string{"--debug=true"}, New(), "test", "")
 
 	// Test ProcessCommandConfig
 	result := processor.ProcessCommandConfig(cmd, ctx)

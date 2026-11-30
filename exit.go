@@ -1,6 +1,9 @@
 package kli
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // Process exit codes used by the library. Command functions may return any
 // other code with Exit.
@@ -55,6 +58,11 @@ func ExitCode(err error) int {
 func IsReported(err error) bool {
 	var ee *ExitError
 	return errors.As(err, &ee) && ee.Reported
+}
+
+// unknownArgument is the usage error for an argument that nothing accepts
+func unknownArgument(arg string) error {
+	return usageError(fmt.Errorf("unknown argument: %q", arg), false)
 }
 
 func usageError(err error, reported bool) error {

@@ -307,7 +307,13 @@ cfg.Command("start").
 
 ### Positional arguments
 
-There are no positional-argument declarations: pass values as flags or environment variables. Arguments left after a command's flags are available as `ctx.Positional()`, so a command can use or reject stray arguments.
+Arguments left after the flags are a usage error (`unknown argument: "stray"`, exit code 2). A command that takes them says so with `AllowArgs()` and reads them with `ctx.Positional()`:
+
+```go
+cfg.Command("cat").Func(cat).AllowArgs() // app cat --number a.txt b.txt
+```
+
+Flags go first: everything from the first non-flag argument on is positional, including later flags. `--` ends the flags, so what follows it needs `AllowArgs()` too. Subcommands don't inherit it. A program without commands uses `cfg.AllowArgs()` and reads its own arguments. There are no positional-argument declarations: names, types and counts are up to the command.
 
 ### Help
 
@@ -337,7 +343,7 @@ In a program whose only command is `""`, the general help is that command's help
 |---|---|
 | Success, or help shown | `0` (`kli.ExitOK`) |
 | A command returned an error | `1` (`kli.ExitFailure`) |
-| Unknown command or flag, missing or invalid flag value, unknown subcommand | `2` (`kli.ExitUsage`) |
+| Unknown command, flag or argument, missing or invalid flag value, unknown subcommand | `2` (`kli.ExitUsage`) |
 | A command returned `kli.Exit(code, err)` | `code` |
 
 ```go
@@ -447,16 +453,18 @@ Flags:
 
 ## Examples
 
-Three programs under `examples/`:
+Four programs under `examples/`:
 
 - **web-server** — configuration-only application using the empty string command: environment variables, flags, file loading, secrets, validation
 - **cli-tool** — multi-command tool with subcommands, aliases and a middleware pipeline including token authentication
 - **conversions** — exercises `Get[T]` conversions for every supported type across every source
+- **read** — a command that takes a file path as an argument, with `AllowArgs()`
 
 ```bash
 cd examples/web-server && go run main.go --help
 cd examples/cli-tool && go run main.go help
 cd examples/conversions && go run main.go
+cd examples/read && go run . read main.go
 ```
 
 ## Benchmarks
@@ -504,6 +512,7 @@ Returned by `cfg.Define(key)` and `cc.Define(key)`:
 | `SetName(name)` | Program name shown in usage lines |
 | `ShortHelp(text)`, `LongHelp(text)` | Program description in the general help |
 | `CustomHelp(text)` | Replaces the generated general help page |
+| `AllowArgs()` | Accept leftover arguments in a program without commands |
 | `SetEnv(fn)` | Replace the environment lookup (default `os.Getenv`) |
 | `SetIO(in, out, err)` | Replace stdin, stdout, stderr |
 | `SetDefaultPriority(p)` | Global default source priority |
@@ -524,6 +533,7 @@ Returned by `cfg.Define(key)` and `cc.Define(key)`:
 | `ShortHelp(text)`, `LongHelp(text)` | Help text |
 | `CustomHelp(text)` | Replaces the generated help page |
 | `Aliases(names...)` | Command aliases |
+| `AllowArgs()` | Accept arguments left after the flags |
 | `Config(fn)` | Command-specific definitions via `cc.Define` |
 | `SubCommand(name)` | Add a subcommand |
 | `Middleware(fn)` | Command-specific middleware |

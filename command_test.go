@@ -60,6 +60,7 @@ func TestCommandExecution(t *testing.T) {
 	cfg.Command("echo").
 		Func(echoCommand).
 		ShortHelp("Echo arguments").
+		AllowArgs().
 		Config(func(cc *CommandConfig) {
 			cc.Define("UPPERCASE").Bool().Flag("uppercase").Default(false)
 		})

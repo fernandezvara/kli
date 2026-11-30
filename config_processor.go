@@ -75,6 +75,12 @@ func (cp *configProcessor) ProcessCommandConfig(cmd *Command, ctx *CommandContex
 		ctx.execution.Clear()
 	}
 
+	// Checked before the values: a stray argument stops flag parsing, so the
+	// flags after it would otherwise be reported as not provided
+	if result := rejectArguments(cmd, ctx); result != nil {
+		return result
+	}
+
 	// Use the shared definition processing loop with context awareness (no duplication)
 	configErrs := tempConfig.processDefinitionsWithContext(ctx)
 

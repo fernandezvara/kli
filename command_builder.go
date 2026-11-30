@@ -52,6 +52,14 @@ func (b *CommandBuilder) Aliases(aliases ...string) *CommandBuilder {
 	return b
 }
 
+// AllowArgs lets the command take arguments left after its flags, read with
+// ctx.Positional(). Without it they are a usage error. Subcommands don't
+// inherit it.
+func (b *CommandBuilder) AllowArgs() *CommandBuilder {
+	b.cmd.AllowArgs = true
+	return b
+}
+
 // Config defines command-specific configuration
 func (b *CommandBuilder) Config(fn func(*CommandConfig)) *CommandBuilder {
 	cmdConfig := b.createCommandConfig()
@@ -88,6 +96,10 @@ func (b *CommandBuilder) createCommandConfig() *CommandConfig {
 func (b *CommandBuilder) mergeCommandConfig(cmdConfig *CommandConfig) {
 	// Store command-specific definitions (merge with global)
 	maps.Copy(b.cmd.Definitions, cmdConfig.definitions)
+	// AllowArgs called on the command config applies to the command
+	if cmdConfig.allowArgs {
+		b.cmd.AllowArgs = true
+	}
 }
 
 // SubCommand adds a subcommand

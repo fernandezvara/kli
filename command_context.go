@@ -30,8 +30,8 @@ func NewCommandContext(args []string, config *Config, command, subCommand string
 
 // Set stores data in the context for middleware sharing
 // Positional returns the arguments left over once the command's flags are
-// parsed (everything from the first non-flag argument on). Commands that
-// take only flags use it to reject stray arguments.
+// parsed (everything from the first non-flag argument on). Only a command
+// with AllowArgs receives any.
 func (ctx *CommandContext) Positional() []string { return ctx.positional }
 
 // Getenv looks a variable up through the environment the Config was given

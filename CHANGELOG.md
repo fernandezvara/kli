@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.6
+
+### Added
+
+- `AllowArgs()` on commands and subcommands accepts arguments left after the flags. `Config.AllowArgs()` does the same for a program without commands.
+- An `examples/read` program that takes a file path as an argument.
+
+### Changed
+
+- **Breaking**: arguments left after the flags are a usage error, `unknown argument: "x"`, with exit code 2. Before, the command ran, ignoring any flags that followed. Add `AllowArgs()` to commands that read `Positional()`. A boolean written with a space, `--force false`, now fails: write `--force=false`.
+
+### Fixed
+
+- A program without commands reports unknown flags and other flag errors instead of ignoring them.
+
 ## v0.3.5
 
 ### Added
